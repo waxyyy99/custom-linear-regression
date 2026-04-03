@@ -51,9 +51,11 @@ Mkfile.old
 dkms.conf
 
 # Directory with kaggle data
-src/data/
+data/
 
-
+# system file
 .DS_Store
 
+# Python
 __pycache__/
+.ruff_cache/

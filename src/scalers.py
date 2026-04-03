@@ -6,9 +6,8 @@ from typing import Literal
 
 class MinMaxScaler(BaseEstimator, TransformerMixin):
     def __init__(
-            self,
-            feature_range: tuple[int, int] = (0, 1),
-            clip: bool = False) -> None:
+        self, feature_range: tuple[int, int] = (0, 1), clip: bool = False
+    ) -> None:
 
         if feature_range[0] >= feature_range[1]:
             raise RuntimeError("Invalid feature range")
@@ -31,29 +30,22 @@ class MinMaxScaler(BaseEstimator, TransformerMixin):
 
     def transform(self, X):
         if self.min_ is None or self.max_ is None:
-            raise RuntimeError("Модель не обучена! Сначала вызовите .fit()")
+            raise RuntimeError("Model not fitted! Call .fit() first")
 
         X_copy = X.copy()
 
         X_std = (X_copy - self.min_) / self.data_range_
 
-        X_scaled = X_std * (self.upper_bound_ -
-                            self.lower_bound_) + self.lower_bound_
+        X_scaled = X_std * (self.upper_bound_ - self.lower_bound_) + self.lower_bound_
 
         if self.clip:
             X_scaled = np.clip(X_scaled, self.lower_bound_, self.upper_bound_)
 
         return X_scaled
 
-    # def fit_transform(self, X, y=None):
-    #     return self.fit(X, y).transform(X)
-
 
 class StandardScaler(BaseEstimator, TransformerMixin):
-    def __init__(
-            self,
-            with_mean: bool = True,
-            with_std: bool = True) -> None:
+    def __init__(self, with_mean: bool = True, with_std: bool = True) -> None:
 
         self.with_mean = with_mean
         self.with_std = with_std
@@ -75,10 +67,10 @@ class StandardScaler(BaseEstimator, TransformerMixin):
 
     def transform(self, X):
         if self.with_mean and self.mean_ is None:
-            raise RuntimeError("Модель не обучена! Сначала вызовите .fit()")
+            raise RuntimeError("Model not fitted! Call .fit() first")
 
         if self.with_std and self.scale_ is None:
-            raise RuntimeError("Модель не обучена! Сначала вызовите .fit()")
+            raise RuntimeError("Model not fitted! Call .fit() first")
 
         X_copy = X.copy()
 
@@ -89,6 +81,3 @@ class StandardScaler(BaseEstimator, TransformerMixin):
             X_copy /= self.scale_
 
         return X_copy
-
-    # def fit_transform(self, X, y=None):
-    #     return self.fit(X, y).transform(X)

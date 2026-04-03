@@ -3,20 +3,20 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error
+from sklearn.base import BaseEstimator, TransformerMixin
 
 
 class Gradients:
-
     def __init__(self, error_type):
         self.error_type = error_type
         self.error_funcs = {
-            'mse': self._mse,
-            'mae': self._mae,
-            'log_cosh': self._log_cosh
+            "mse": self._mse,
+            "mae": self._mae,
+            "log_cosh": self._log_cosh,
         }
 
         if error_type and error_type not in self.error_funcs:
-            raise ValueError(f'Error {error_type} is not available')
+            raise ValueError(f"Error {error_type} is not available")
 
     def __call__(self, predict, X, y):
         return self.error_funcs[self.error_type](predict, X, y)
@@ -35,29 +35,31 @@ class Gradients:
 
 
 class Penalty:
-    '''
+    """
     Penalty for GD
-    '''
+    """
 
-    def __init__(self,
-                 lambda_val: float,
-                 penalty: Literal['l1', 'l2', 'elastic_net'] = 'l2',
-                 l1_ratio: float = 0.5):
+    def __init__(
+        self,
+        lambda_val: float,
+        penalty: Literal["l1", "l2", "elastic_net"] = "l2",
+        l1_ratio: float = 0.5,
+    ):
         self.penalty = penalty
         self.lambda_val = lambda_val
         self.l1_ratio = l1_ratio
 
         self.penalty_funcs = {
-            'l1': self._l1,
-            'l2': self._l2,
-            'elastic_net': self._elastic_net
+            "l1": self._l1,
+            "l2": self._l2,
+            "elastic_net": self._elastic_net,
         }
 
         if penalty and penalty not in self.penalty_funcs:
-            raise ValueError(f'Penalty {penalty} is not available')
+            raise ValueError(f"Penalty {penalty} is not available")
 
     def __call__(self, w: np.ndarray) -> np.ndarray:
-        # Если регуляризация не задана (None), возвращаем 0
+        # If penalty not set (None), return zeros
         if not self.penalty:
             return np.zeros_like(w)
 
@@ -70,13 +72,32 @@ class Penalty:
         return 2 * self.lambda_val * w
 
     def _elastic_net(self, w):
-        # Градиент L1 части
+        # Gradient of L1 part
         grad_l1 = self.l1_ratio * np.sign(w)
 
-        # Градиент L2 части
+        # Gradient of L2 part
         grad_l2 = (1 - self.l1_ratio) * 2 * w
 
         return self.lambda_val * (grad_l1 + grad_l2)
+
+
+class TransformedTargetRegressor(BaseEstimator, TransformerMixin):
+    """
+    Util for scale data before training and unscale before output result.
+    """
+
+    def __init__(self, regressor, func, inverse_func):
+        self.regressor = regressor
+        self.func = func
+        self.inverse_func = inverse_func
+
+    def fit(self, X, y):
+        y_transformed = self.func(y)
+        self.regressor.fit(X, y_transformed)
+        return self
+
+    def predict(self, X):
+        return self.inverse_func(self.regressor.predict(X))
 
 
 def r2_score(y_true, y_pred):
@@ -95,25 +116,39 @@ def r2_score(y_true, y_pred):
     return 1 - squared_error / naive
 
 
-def train(regressor_name,
-          regressor,
-          X_train, y_train,
-          X_test, y_test,
-          RMSE: dict,
-          MAE: dict,
-          R2: dict,
-          scaler=None):
+def train(
+    regressor_name,
+    regressor,
+    X_train,
+    y_train,
+    X_test,
+    y_test,
+    RMSE: dict,
+    MAE: dict,
+    R2: dict,
+    scaler=None,
+):
     X_train = X_train.copy()
     y_train = y_train.copy()
     X_test = X_test.copy()
     y_test = y_test.copy()
 
     if scaler:
-        feat_to_scale = ['bathrooms', 'bedrooms']
-        X_train = pd.concat([scaler.fit_transform(
-            X_train[feat_to_scale]), X_train.drop(columns=feat_to_scale)], axis=1)
-        X_test = pd.concat([scaler.transform(
-            X_test[feat_to_scale]), X_test.drop(columns=feat_to_scale)], axis=1)
+        feat_to_scale = ["bathrooms", "bedrooms"]
+        X_train = pd.concat(
+            [
+                scaler.fit_transform(X_train[feat_to_scale]),
+                X_train.drop(columns=feat_to_scale),
+            ],
+            axis=1,
+        )
+        X_test = pd.concat(
+            [
+                scaler.transform(X_test[feat_to_scale]),
+                X_test.drop(columns=feat_to_scale),
+            ],
+            axis=1,
+        )
 
     regressor.fit(X_train, y_train)
 
@@ -121,16 +156,16 @@ def train(regressor_name,
     test_predicted = regressor.predict(X_test)
 
     RMSE[regressor_name] = {
-        'train': root_mean_squared_error(y_train, train_predicted),
-        'test': root_mean_squared_error(y_test, test_predicted)
+        "train": root_mean_squared_error(y_train, train_predicted),
+        "test": root_mean_squared_error(y_test, test_predicted),
     }
 
     MAE[regressor_name] = {
-        'train': mean_absolute_error(y_train, train_predicted),
-        'test': mean_absolute_error(y_test, test_predicted)
+        "train": mean_absolute_error(y_train, train_predicted),
+        "test": mean_absolute_error(y_test, test_predicted),
     }
 
     R2[regressor_name] = {
-        'train': r2_score(y_train, train_predicted),
-        'test': r2_score(y_test, test_predicted)
+        "train": r2_score(y_train, train_predicted),
+        "test": r2_score(y_test, test_predicted),
     }

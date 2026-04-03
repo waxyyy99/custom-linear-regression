@@ -2,17 +2,19 @@ import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, TransformerMixin
 from typing import Literal
-from utils import Gradients
+from .utils import Gradients
 
 
 class OwnSGDRegressor(BaseEstimator, TransformerMixin):
-    def __init__(self,
-                 error: Literal['mse', 'mae', 'log_cosh'] = 'mse',
-                 max_generations=1000,
-                 batch_size: float | int = 0.1,
-                 alpha: float = 0.0001,
-                 fit_intercept=True,
-                 random_state=None):
+    def __init__(
+        self,
+        error: Literal["mse", "mae", "log_cosh"] = "mse",
+        max_generations=1000,
+        batch_size: float | int = 0.1,
+        alpha: float = 0.0001,
+        fit_intercept=True,
+        random_state=None,
+    ):
         self.w_ = None
         self.fit_intercept = fit_intercept
         self.intercept_ = 0.0
@@ -47,8 +49,8 @@ class OwnSGDRegressor(BaseEstimator, TransformerMixin):
             y_shuffled = y[indices]
 
             for i in range(0, N, B):
-                X_i = X_shuffled[i: i + B]
-                y_i = y_shuffled[i: i + B]
+                X_i = X_shuffled[i : i + B]
+                y_i = y_shuffled[i : i + B]
 
                 current_bias = self.intercept_ if self.fit_intercept else 0.0
 
@@ -71,7 +73,7 @@ class OwnSGDRegressor(BaseEstimator, TransformerMixin):
 
     def predict(self, X):
         if self.w_ is None:
-            raise RuntimeError("Модель не обучена! Сначала вызовите .fit()")
+            raise RuntimeError("Model not fitted! Call .fit() first")
         X = np.array(X)
 
         pred = X @ self.w_
@@ -97,20 +99,20 @@ class AnalyticalLinearRegression(BaseEstimator, TransformerMixin):
         if self.fit_intercept:
             X = self._add_intercept(X)
 
-        # Вариант 1
+        # Option 1
         # XT_X = X.T @ X
         # XT_y = X.T @ y
 
         # self.w_ = np.linalg.pinv(XT_X, XT_y)
 
-        # Вариант 2
+        # Option 2
         self.w_, residuals, rank, s = np.linalg.lstsq(X, y, rcond=None)
 
         return self
 
     def predict(self, X):
         if self.w_ is None:
-            raise RuntimeError("Модель не обучена! Сначала вызовите .fit()")
+            raise RuntimeError("Model not fitted! Call .fit() first")
         X = np.array(X)
 
         if self.fit_intercept:
@@ -120,11 +122,13 @@ class AnalyticalLinearRegression(BaseEstimator, TransformerMixin):
 
 
 class GradientDescent(BaseEstimator, TransformerMixin):
-    def __init__(self,
-                 error: Literal['mse', 'mae', 'log_cosh'] = 'mse',
-                 max_generations=20,
-                 alpha=0.1,
-                 fit_intercept=True):
+    def __init__(
+        self,
+        error: Literal["mse", "mae", "log_cosh"] = "mse",
+        max_generations=20,
+        alpha=0.1,
+        fit_intercept=True,
+    ):
         self.w_ = None
         self.fit_intercept = fit_intercept
         self.max_generations = max_generations
@@ -153,7 +157,7 @@ class GradientDescent(BaseEstimator, TransformerMixin):
 
     def predict(self, X):
         if self.w_ is None:
-            raise RuntimeError("Модель не обучена! Сначала вызовите .fit()")
+            raise RuntimeError("Model not fitted! Call .fit() first")
         X = np.array(X)
 
         if self.fit_intercept:
@@ -191,7 +195,7 @@ class Ridge(BaseEstimator, TransformerMixin):
 
     def predict(self, X):
         if self.w_ is None:
-            raise RuntimeError("Модель не обучена! Сначала вызовите .fit()")
+            raise RuntimeError("Model not fitted! Call .fit() first")
         X = np.array(X)
 
         if self.fit_intercept:
@@ -201,9 +205,9 @@ class Ridge(BaseEstimator, TransformerMixin):
 
 
 class LassoCD(BaseEstimator, TransformerMixin):
-    '''
+    """
     Lasso with coordinate descent (Centered version)
-    '''
+    """
 
     def __init__(self, alpha=0.1, max_iter=1000, tol=1e-4, fit_intercept=True):
         self.alpha = alpha
@@ -262,8 +266,7 @@ class LassoCD(BaseEstimator, TransformerMixin):
 
                 lambda_scaled = self.alpha * n_samples
 
-                new_w_j = self._soft_threshold(
-                    rho, lambda_scaled) / norm_cols[j]
+                new_w_j = self._soft_threshold(rho, lambda_scaled) / norm_cols[j]
 
                 shift = new_w_j - old_w_j
                 self.w_[j] = new_w_j
@@ -286,7 +289,7 @@ class LassoCD(BaseEstimator, TransformerMixin):
 
     def predict(self, X):
         if self.w_ is None:
-            raise RuntimeError("Модель не обучена! Сначала вызовите .fit()")
+            raise RuntimeError("Model not fitted! Call .fit() first")
         return X @ self.w_ + self.intercept_
 
 
@@ -311,7 +314,7 @@ class ElasticNetCD(BaseEstimator, TransformerMixin):
         y = np.array(y)
         n_samples, n_features = X.shape
 
-        # calculating lambdas for L1 и L2
+        # calculating lambdas for L1 and L2
         # l1
         lambda_l1 = self.alpha * self.l1_ratio * n_samples
         # l2
@@ -362,29 +365,5 @@ class ElasticNetCD(BaseEstimator, TransformerMixin):
 
     def predict(self, X):
         if self.w_ is None:
-            raise RuntimeError("Модель не обучена! Сначала вызовите .fit()")
+            raise RuntimeError("Model not fitted! Call .fit() first")
         return X @ self.w_ + self.intercept_
-
-
-class TransformedTargetRegressor(BaseEstimator, TransformerMixin):
-    '''
-    Util for scale data before training and unscale before output result.
-    '''
-
-    def __init__(
-            self,
-            regressor,
-            func,
-            inverse_func
-    ):
-        self.regressor = regressor
-        self.func = func
-        self.inverse_func = inverse_func
-
-    def fit(self, X, y):
-        y_transformed = self.func(y)
-        self.regressor.fit(X, y_transformed)
-        return self
-
-    def predict(self, X):
-        return self.inverse_func(self.regressor.predict(X))
